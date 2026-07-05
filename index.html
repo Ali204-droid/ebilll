@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#0f172a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Tubewell Control</title>
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#0f172a;--surface:#1e293b;--surface2:#334155;
+  --text:#f1f5f9;--muted:#94a3b8;--border:#334155;
+  --green:#22c55e;--green-dim:#14532d;--green-text:#86efac;
+  --red:#ef4444;--red-dim:#7f1d1d;--red-text:#fca5a5;
+  --blue:#3b82f6;--blue-dim:#1e3a5f;--blue-text:#93c5fd;
+  --radius:12px;--radius-sm:8px;
+}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;min-height:100vh;padding-bottom:80px}
+.app{max-width:480px;margin:0 auto;padding:16px}
+.header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;padding-top:4px}
+.header-left{display:flex;align-items:center;gap:10px}
+.logo{width:36px;height:36px;background:var(--blue-dim);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px}
+.app-title{font-size:18px;font-weight:600}
+.app-sub{font-size:12px;color:var(--muted);margin-top:1px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.dot.ok{background:var(--green)}
+.dot.err{background:var(--red)}
+/* ── Login screen ── */
+#login-screen{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:999;padding:24px}
+#login-screen.hidden{display:none}
+.login-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:32px 24px;width:100%;max-width:360px}
+.login-logo{text-align:center;font-size:40px;margin-bottom:8px}
+.login-title{text-align:center;font-size:20px;font-weight:600;margin-bottom:4px}
+.login-sub{text-align:center;font-size:13px;color:var(--muted);margin-bottom:28px}
+.login-error{background:var(--red-dim);color:var(--red-text);border-radius:var(--radius-sm);padding:10px 14px;font-size:13px;margin-bottom:16px;display:none}
+.login-error.show{display:block}
+.tabs{display:flex;background:var(--surface);border-radius:var(--radius);padding:4px;gap:2px;margin-bottom:20px}
+.tab{flex:1;padding:8px 4px;border:none;background:none;color:var(--muted);font-size:11px;cursor:pointer;border-radius:var(--radius-sm);transition:.15s;display:flex;flex-direction:column;align-items:center;gap:3px;font-weight:500}
+.tab-icon{font-size:16px}
+.tab.active{background:var(--surface2);color:var(--text)}
+.card{background:var(--surface);border-radius:var(--radius);padding:16px;margin-bottom:12px;border:1px solid var(--border)}
+.card-title{font-size:12px;color:var(--muted);margin-bottom:12px;font-weight:500;letter-spacing:.5px;text-transform:uppercase}
+.motor-wrap{display:flex;flex-direction:column;align-items:center;padding:8px 0 16px}
+.motor-ring{width:148px;height:148px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:.3s;border:3px solid var(--border)}
+.motor-ring.off{border-color:var(--green);box-shadow:0 0 0 0 rgba(34,197,94,.3)}
+.motor-ring.on{border-color:var(--red);animation:rpulse 2s infinite}
+@keyframes rpulse{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.3)}60%{box-shadow:0 0 0 16px rgba(239,68,68,0)}}
+.motor-inner{width:110px;height:110px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;transition:.3s}
+.motor-ring.off .motor-inner{background:rgba(34,197,94,.1)}
+.motor-ring.on .motor-inner{background:rgba(239,68,68,.1)}
+.motor-icon{font-size:32px;line-height:1}
+.motor-lbl{font-size:13px;font-weight:700;letter-spacing:.5px}
+.motor-ring.off .motor-lbl{color:var(--green)}
+.motor-ring.on .motor-lbl{color:var(--red)}
+.timer{font-size:42px;font-weight:300;letter-spacing:4px;color:var(--text);margin:12px 0 4px;font-variant-numeric:tabular-nums}
+.timer-sub{font-size:12px;color:var(--muted)}
+.stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.stat{background:var(--surface);border-radius:var(--radius-sm);padding:12px 10px;border:1px solid var(--border)}
+.stat-val{font-size:20px;font-weight:600}
+.stat-lbl{font-size:11px;color:var(--muted);margin-top:2px}
+select,input[type=text],input[type=number]{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:var(--radius-sm);padding:10px 12px;font-size:14px;width:100%;outline:none}
+select:focus,input:focus{border-color:var(--blue)}
+.btn{padding:11px 20px;border-radius:var(--radius-sm);font-size:14px;font-weight:600;cursor:pointer;border:none;transition:.15s;display:inline-flex;align-items:center;gap:6px}
+.btn-primary{background:var(--blue);color:#fff}
+.btn-primary:active{transform:scale(.98)}
+.btn-ghost{background:var(--surface2);color:var(--muted);border:1px solid var(--border)}
+.btn-danger{background:rgba(239,68,68,.15);color:var(--red-text);border:1px solid rgba(239,68,68,.3)}
+.btn-sm{padding:7px 14px;font-size:13px}
+.btn-row{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+.form-row{margin-bottom:12px}
+.form-label{font-size:12px;color:var(--muted);margin-bottom:5px;display:block;font-weight:500}
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:300px}
+th{padding:8px 10px;text-align:left;color:var(--muted);border-bottom:1px solid var(--border);font-weight:500;font-size:12px}
+td{padding:9px 10px;border-bottom:1px solid rgba(51,65,85,.5);color:var(--text)}
+tr:last-child td{border-bottom:none}
+.badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600}
+.badge-green{background:var(--green-dim);color:var(--green-text)}
+.badge-red{background:var(--red-dim);color:var(--red-text)}
+.avatar{width:28px;height:28px;border-radius:50%;background:var(--blue-dim);color:var(--blue-text);display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0}
+.user-row{display:flex;align-items:center;gap:8px}
+.reminder{background:var(--surface);border-radius:var(--radius-sm);border-left:3px solid var(--red);padding:12px 14px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+.reminder-name{font-weight:600;font-size:14px}
+.reminder-amt{color:var(--red-text);font-weight:700;font-size:14px}
+.reminder-sub{font-size:11px;color:var(--muted);margin-top:2px}
+.info-bar{background:var(--surface2);border-radius:var(--radius-sm);padding:10px 14px;font-size:13px;display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+.info-bar span{color:var(--text);font-weight:600}
+.empty{text-align:center;padding:32px;color:var(--muted);font-size:14px}
+.section{display:none}
+.section.active{display:block}
+#toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--surface);color:var(--text);padding:10px 20px;border-radius:20px;font-size:13px;opacity:0;transition:.3s;pointer-events:none;border:1px solid var(--border);z-index:99;white-space:nowrap}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<!-- LOGIN SCREEN -->
+<div id="login-screen">
+  <div class="login-box">
+    <div class="login-logo">💧</div>
+    <div class="login-title">Tubewell Control</div>
+    <div class="login-sub">Sign in to continue</div>
+    <div class="login-error" id="login-error"></div>
+    <div class="form-row">
+      <label class="form-label">Email</label>
+      <input type="text" id="login-email" placeholder="email@example.com" autocomplete="email">
+    </div>
+    <div class="form-row">
+      <label class="form-label">Password</label>
+      <input type="password" id="login-pass" placeholder="••••••••" autocomplete="current-password">
+    </div>
+    <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:8px" id="login-btn" onclick="doLogin()">
+      Sign in
+    </button>
+  </div>
+</div>
+
+<div class="app" id="app" style="display:none">
+
+  <div class="header">
+    <div class="header-left">
+      <div class="logo">💧</div>
+      <div>
+        <div class="app-title">Tubewell</div>
+        <div class="app-sub" id="conn-label">Connecting…</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px">
+      <div class="dot" id="conn-dot"></div>
+      <span style="font-size:11px;color:var(--muted)" id="clock">--:--</span>
+      <button class="btn btn-ghost btn-sm" style="padding:5px 10px;font-size:11px" onclick="doLogout()">⏏ Logout</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('motor',this)"><span class="tab-icon">⚡</span>Motor</button>
+    <button class="tab" onclick="showTab('log',this)"><span class="tab-icon">📋</span>Sessions</button>
+    <button class="tab" onclick="showTab('billing',this)"><span class="tab-icon">💳</span>Billing</button>
+    <button class="tab" onclick="showTab('users',this)"><span class="tab-icon">👤</span>Users</button>
+    <button class="tab" onclick="showTab('settings',this)"><span class="tab-icon">⚙️</span>Settings</button>
+  </div>
+
+  <!-- MOTOR TAB -->
+  <div id="tab-motor" class="section active">
+    <div class="card" style="padding:20px 16px">
+      <div class="motor-wrap">
+        <div class="motor-ring off" id="motor-ring" onclick="toggleMotor()">
+          <div class="motor-inner">
+            <div class="motor-icon">⚡</div>
+            <div class="motor-lbl" id="motor-lbl">START</div>
+          </div>
+        </div>
+        <div class="timer" id="timer">00:00:00</div>
+        <div class="timer-sub">session time</div>
+      </div>
+      <div class="form-row">
+        <label class="form-label">Select user</label>
+        <select id="sel-user"><option value="">— choose user —</option></select>
+      </div>
+      <div id="running-bar" style="display:none" class="info-bar">
+        <div>User: <span id="run-user">—</span></div>
+        <div>Rate: <span id="run-rate">—</span></div>
+      </div>
+    </div>
+    <div class="stats-row">
+      <div class="stat"><div class="stat-val" id="stat-count">0</div><div class="stat-lbl">Today sessions</div></div>
+      <div class="stat"><div class="stat-val" id="stat-hrs">0.0</div><div class="stat-lbl">Today hours</div></div>
+      <div class="stat"><div class="stat-val" id="stat-cost">0</div><div class="stat-lbl">Today ₨</div></div>
+    </div>
+  </div>
+
+  <!-- SESSIONS TAB -->
+  <div id="tab-log" class="section">
+    <div class="card" style="padding:0;overflow:hidden">
+      <div style="padding:14px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border)">
+        <div style="font-size:14px;font-weight:600">All sessions</div>
+        <button class="btn btn-ghost btn-sm" onclick="exportCSV()">⬇ Export</button>
+      </div>
+      <div id="session-wrap" class="tbl-wrap"></div>
+    </div>
+  </div>
+
+  <!-- BILLING TAB -->
+  <div id="tab-billing" class="section">
+    <div id="reminders-wrap" style="margin-bottom:16px"></div>
+    <div class="card">
+      <div class="card-title">Record payment</div>
+      <div class="form-row"><label class="form-label">User</label><select id="pay-user"></select></div>
+      <div class="form-row"><label class="form-label">Amount (₨)</label><input type="number" id="pay-amt" placeholder="0" min="0"></div>
+      <div class="form-row"><label class="form-label">Note</label><input type="text" id="pay-note" placeholder="e.g. July payment"></div>
+      <div class="btn-row"><button class="btn btn-primary btn-sm" onclick="recordPayment()">✓ Record</button></div>
+    </div>
+    <div class="card" style="padding:0;overflow:hidden">
+      <div style="padding:14px 16px;border-bottom:1px solid var(--border);font-size:14px;font-weight:600">Payment history</div>
+      <div id="payment-wrap" class="tbl-wrap"></div>
+    </div>
+  </div>
+
+  <!-- USERS TAB -->
+  <div id="tab-users" class="section">
+    <div class="card">
+      <div class="card-title">Add user</div>
+      <div class="form-row"><label class="form-label">Name</label><input type="text" id="new-name" placeholder="Ahmed Khan"></div>
+      <div class="form-row"><label class="form-label">Phone (optional)</label><input type="text" id="new-phone" placeholder="+923001234567"></div>
+      <div class="btn-row"><button class="btn btn-primary btn-sm" onclick="addUser()">+ Add user</button></div>
+    </div>
+    <div class="card" style="padding:0;overflow:hidden">
+      <div style="padding:14px 16px;border-bottom:1px solid var(--border);font-size:14px;font-weight:600">All users</div>
+      <div id="users-wrap" class="tbl-wrap"></div>
+    </div>
+  </div>
+
+  <!-- SETTINGS TAB -->
+  <div id="tab-settings" class="section">
+    <div class="card">
+      <div class="card-title">Billing rate</div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <label class="form-label" style="margin:0;white-space:nowrap">₨ per hour</label>
+        <input type="number" id="rate-val" value="50" min="1" style="max-width:120px">
+        <button class="btn btn-primary btn-sm" onclick="saveRate()">Save</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Firebase status</div>
+      <div id="fb-info" style="font-size:13px;color:var(--muted);line-height:2">Connecting…</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Danger zone</div>
+      <button class="btn btn-danger btn-sm" onclick="clearAll()">🗑 Clear all data</button>
+    </div>
+  </div>
+
+</div><!-- /app -->
+
+<div id="toast"></div>
+
+<script>
+// ── Firebase config ───────────────────────────────────
+const firebaseConfig = {
+ apiKey: "AIzaSyAO983c3pa6CIXTtJhVdUWlQiKB6d0bi8E",
+  authDomain: "tubewell-4dcf9.firebaseapp.com",
+  databaseURL: "https://tubewell-4dcf9-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "tubewell-4dcf9",
+  storageBucket: "tubewell-4dcf9.firebasestorage.app",
+  messagingSenderId: "991420170709",
+  appId: "1:991420170709:web:c54cb6e8cbae3bfacd3d5c",
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// ── State ─────────────────────────────────────────────
+let S = {
+  motorOn:false, elapsed:0, currentUser:'',
+  users:{}, sessions:{}, payments:{}, rate:50
+};
+let timerInt = null;
+
+// ── Utils ─────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const today = () => { const d=new Date(); return d.getDate()+'/'+(d.getMonth()+1)+'/'+d.getFullYear(); };
+const fmt2 = n => String(n).padStart(2,'0');
+const fmtTime = s => fmt2(Math.floor(s/3600))+':'+fmt2(Math.floor(s%3600/60))+':'+fmt2(s%60);
+const fmtHrs = s => (s/3600).toFixed(2);
+const initials = n => n.trim().split(/\s+/).map(w=>w[0]).join('').toUpperCase().slice(0,2);
+
+function toast(msg){
+  const t=$('toast');t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2500);
+}
+function updateClock(){
+  $('clock').textContent=new Date().toLocaleTimeString('en',{hour:'2-digit',minute:'2-digit',hour12:true});
+}
+
+// ── Firebase listeners ────────────────────────────────
+function initListeners(){
+
+  // Motor
+  db.ref('/motor').on('value', snap => {
+    const m = snap.val() || {};
+    const wasOn = S.motorOn;
+    S.motorOn      = m.status  || false;
+    S.elapsed      = m.elapsed || 0;
+    S.currentUser  = m.currentUser || '';
+
+    // Start local timer
+    if(S.motorOn && !timerInt){
+      timerInt = setInterval(()=>{
+        S.elapsed++;
+        $('timer').textContent = fmtTime(S.elapsed);
+      },1000);
+    }
+    // Stop local timer
+    if(!S.motorOn && timerInt){
+      clearInterval(timerInt); timerInt=null;
+      $('timer').textContent = '00:00:00';
+    }
+    renderMotor();
+  });
+
+  // Users
+  db.ref('/users').on('value', snap => {
+    S.users = snap.val() || {};
+    renderUserSelects();
+    renderUsers();
+    renderBilling();
+  });
+
+  // Sessions
+  db.ref('/sessions').on('value', snap => {
+    S.sessions = snap.val() || {};
+    renderStats();
+    renderLog();
+  });
+
+  // Payments
+  db.ref('/payments').on('value', snap => {
+    S.payments = snap.val() || {};
+    renderBilling();
+    renderUsers();
+  });
+
+  // Settings
+  db.ref('/settings').on('value', snap => {
+    const cfg = snap.val() || {};
+    S.rate = cfg.ratePerHour || 50;
+    $('rate-val').value = S.rate;
+    $('run-rate').textContent = S.rate + ' ₨/hr';
+  });
+
+  // Connected state
+  db.ref('.info/connected').on('value', snap => {
+    const connected = snap.val();
+    $('conn-dot').className = 'dot ' + (connected ? 'ok' : 'err');
+    $('conn-label').textContent = connected ? 'Connected · Firebase' : 'Reconnecting…';
+    $('fb-info').innerHTML = connected
+      ? 'Status: <b style="color:var(--green-text)">Connected</b><br>Database: tubewell-36560<br>Region: Asia Southeast'
+      : 'Status: <b style="color:var(--red-text)">Disconnected</b>';
+  });
+}
+
+// ── Motor toggle ──────────────────────────────────────
+async function toggleMotor(){
+  if(!S.motorOn){
+    const uid = $('sel-user').value;
+    if(!uid){ toast('Select a user first'); return; }
+    await db.ref('/motor').update({
+      status: true,
+      currentUser: uid,
+      date: today(),
+      rate: S.rate,
+      startTime: Date.now(),
+      elapsed: 0
+    });
+    toast('Motor started');
+  } else {
+    // Keep date and user so ESP32 can save session correctly
+    await db.ref('/motor').update({
+      status: false,
+      elapsed: 0
+    });
+    toast('Motor stopped — session saving…');
+  }
+}
+
+// ── Renders ───────────────────────────────────────────
+function renderMotor(){
+  const ring = $('motor-ring');
+  const lbl  = $('motor-lbl');
+  const bar  = $('running-bar');
+  const sel  = $('sel-user');
+  if(S.motorOn){
+    ring.className = 'motor-ring on';
+    lbl.textContent = 'STOP';
+    const u = S.users[S.currentUser];
+    $('run-user').textContent = u ? u.name : '—';
+    $('run-rate').textContent = S.rate + ' ₨/hr';
+    bar.style.display = 'flex';
+    sel.disabled = true;
+    $('timer').textContent = fmtTime(S.elapsed);
+  } else {
+    ring.className = 'motor-ring off';
+    lbl.textContent = 'START';
+    bar.style.display = 'none';
+    sel.disabled = false;
+  }
+}
+
+function renderStats(){
+  const tod = Object.values(S.sessions).filter(s => s.date === today());
+  const hrs = tod.reduce((a,s)=>a+s.durSecs,0);
+  $('stat-count').textContent = tod.length;
+  $('stat-hrs').textContent   = (hrs/3600).toFixed(1);
+  $('stat-cost').textContent  = tod.reduce((a,s)=>a+s.cost,0).toLocaleString();
+}
+
+function renderUserSelects(){
+  const users = Object.entries(S.users);
+  const opts = '<option value="">— choose —</option>' +
+    users.map(([id,u])=>`<option value="${id}">${u.name}</option>`).join('');
+  $('sel-user').innerHTML = opts;
+  $('pay-user').innerHTML = users.length
+    ? users.map(([id,u])=>`<option value="${id}">${u.name}</option>`).join('')
+    : '<option>No users</option>';
+}
+
+function userName(id){ return S.users[id] ? S.users[id].name : 'Unknown'; }
+
+function getBalance(uid){
+  const used = Object.values(S.sessions).filter(s=>s.user===uid).reduce((a,s)=>a+s.cost,0);
+  const paid = Object.values(S.payments).filter(p=>p.user===uid).reduce((a,p)=>a+p.amount,0);
+  return used - paid;
+}
+
+function renderLog(){
+  const wrap = $('session-wrap');
+  const sessions = Object.values(S.sessions).reverse();
+  if(!sessions.length){ wrap.innerHTML='<div class="empty">No sessions yet</div>'; return; }
+  let h = '<table><thead><tr><th>Date</th><th>User</th><th>Hrs</th><th>₨</th></tr></thead><tbody>';
+  sessions.slice(0,60).forEach(s=>{
+    h += `<tr><td>${s.date||'—'}</td><td>${userName(s.user)}</td><td>${fmtHrs(s.durSecs)}</td><td>${s.cost.toLocaleString()}</td></tr>`;
+  });
+  wrap.innerHTML = h + '</tbody></table>';
+}
+
+function renderBilling(){
+  const rw = $('reminders-wrap');
+  const unpaid = Object.entries(S.users)
+    .map(([id,u])=>({id,u,bal:getBalance(id)}))
+    .filter(x=>x.bal>0);
+  if(!unpaid.length){
+    rw.innerHTML='<div class="card" style="border-left:3px solid var(--green);padding:12px 16px;display:flex;align-items:center;gap:10px"><span>✅</span><span style="font-size:14px;color:var(--muted)">All accounts settled</span></div>';
+  } else {
+    rw.innerHTML = unpaid.map(x=>`
+      <div class="reminder">
+        <div><div class="reminder-name">${x.u.name}</div><div class="reminder-sub">Outstanding balance</div></div>
+        <div class="reminder-amt">₨ ${x.bal.toLocaleString()}</div>
+      </div>`).join('');
+  }
+  const pw = $('payment-wrap');
+  const payments = Object.values(S.payments).reverse();
+  if(!payments.length){ pw.innerHTML='<div class="empty">No payments yet</div>'; return; }
+  let h = '<table><thead><tr><th>Date</th><th>User</th><th>₨</th><th>Note</th></tr></thead><tbody>';
+  payments.slice(0,50).forEach(p=>{
+    h += `<tr><td>${p.date||'—'}</td><td>${userName(p.user)}</td><td>${p.amount.toLocaleString()}</td><td style="color:var(--muted)">${p.note||'—'}</td></tr>`;
+  });
+  pw.innerHTML = h + '</tbody></table>';
+}
+
+function renderUsers(){
+  const wrap = $('users-wrap');
+  const users = Object.entries(S.users);
+  if(!users.length){ wrap.innerHTML='<div class="empty">No users added</div>'; return; }
+  let h = '<table><thead><tr><th>User</th><th>Phone</th><th>Balance</th><th></th></tr></thead><tbody>';
+  users.forEach(([id,u])=>{
+    const bal = getBalance(id);
+    h += `<tr>
+      <td><div class="user-row"><div class="avatar">${initials(u.name)}</div>${u.name}</div></td>
+      <td style="color:var(--muted)">${u.phone||'—'}</td>
+      <td><span class="badge ${bal>0?'badge-red':'badge-green'}">${bal>0?'₨'+bal.toLocaleString()+' owed':'Settled'}</span></td>
+      <td><button class="btn btn-danger btn-sm" onclick="removeUser('${id}')">✕</button></td>
+    </tr>`;
+  });
+  wrap.innerHTML = h + '</tbody></table>';
+}
+
+// ── Actions ───────────────────────────────────────────
+async function addUser(){
+  const name = $('new-name').value.trim();
+  if(!name){ toast('Enter a name'); return; }
+  const id = 'u' + Date.now();
+  await db.ref('/users/' + id).set({
+    name, phone: $('new-phone').value.trim()
+  });
+  $('new-name').value = '';
+  $('new-phone').value = '';
+  toast('User added');
+}
+
+async function removeUser(id){
+  if(!confirm('Remove this user?')) return;
+  await db.ref('/users/' + id).remove();
+  toast('User removed');
+}
+
+async function recordPayment(){
+  const uid = $('pay-user').value;
+  const amt = parseFloat($('pay-amt').value);
+  if(!uid || !amt || amt<=0){ toast('Select user and enter amount'); return; }
+  const id = 'p' + Date.now();
+  await db.ref('/payments/' + id).set({
+    user: uid,
+    amount: amt,
+    note: $('pay-note').value.trim(),
+    date: today()
+  });
+  $('pay-amt').value = '';
+  $('pay-note').value = '';
+  toast('Payment recorded');
+}
+
+async function saveRate(){
+  const rate = parseFloat($('rate-val').value) || 50;
+  await db.ref('/settings').set({ ratePerHour: rate });
+  toast('Rate saved — ₨' + rate + '/hr');
+}
+
+async function clearAll(){
+  if(!confirm('Delete ALL data? Cannot be undone.')) return;
+  await db.ref('/sessions').remove();
+  await db.ref('/payments').remove();
+  await db.ref('/users').remove();
+  await db.ref('/motor').update({ status:false, elapsed:0, currentUser:'' });
+  toast('All data cleared');
+}
+
+function exportCSV(){
+  const sessions = Object.values(S.sessions);
+  if(!sessions.length){ toast('No sessions to export'); return; }
+  let csv = 'Date,User,Duration(hrs),Cost(Rs),Rate(Rs/hr)\n';
+  sessions.forEach(s=>{
+    csv += `${s.date||''},${userName(s.user)},${fmtHrs(s.durSecs)},${s.cost},${s.rate}\n`;
+  });
+  const a = document.createElement('a');
+  a.href = 'data:text/csv,' + encodeURIComponent(csv);
+  a.download = 'tubewell-sessions.csv';
+  a.click();
+}
+
+function showTab(name, btn){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
+  $('tab-'+name).classList.add('active');
+  btn.classList.add('active');
+}
+
+// ── Auth ──────────────────────────────────────────────
+const auth = firebase.auth();
+
+async function doLogin(){
+  const email = $('login-email').value.trim();
+  const pass  = $('login-pass').value;
+  const err   = $('login-error');
+  const btn   = $('login-btn');
+
+  if(!email || !pass){
+    err.textContent = 'Please enter email and password';
+    err.classList.add('show');
+    return;
+  }
+
+  btn.textContent = 'Signing in…';
+  btn.disabled = true;
+  err.classList.remove('show');
+
+  try {
+    await auth.signInWithEmailAndPassword(email, pass);
+    // onAuthStateChanged will handle the rest
+  } catch(e) {
+    let msg = 'Login failed';
+    if(e.code === 'auth/wrong-password' || e.code === 'auth/invalid-credential') msg = 'Wrong email or password';
+    if(e.code === 'auth/user-not-found')  msg = 'User not found';
+    if(e.code === 'auth/too-many-requests') msg = 'Too many attempts — try later';
+    if(e.code === 'auth/invalid-email')   msg = 'Invalid email address';
+    err.textContent = msg;
+    err.classList.add('show');
+    btn.textContent = 'Sign in';
+    btn.disabled = false;
+  }
+}
+
+async function doLogout(){
+  if(!confirm('Sign out?')) return;
+  await auth.signOut();
+}
+
+// Enter key on password field triggers login
+document.addEventListener('DOMContentLoaded', () => {
+  const passField = $('login-pass');
+  if(passField) passField.addEventListener('keydown', e => {
+    if(e.key === 'Enter') doLogin();
+  });
+});
+
+// ── Init ──────────────────────────────────────────────
+updateClock();
+setInterval(updateClock, 10000);
+
+// Watch auth state
+auth.onAuthStateChanged(user => {
+  if(user){
+    // Logged in — show app
+    $('login-screen').classList.add('hidden');
+    $('app').style.display = 'block';
+    $('conn-label').textContent = 'Signed in as ' + user.email;
+    initListeners();
+  } else {
+    // Logged out — show login
+    $('login-screen').classList.remove('hidden');
+    $('app').style.display = 'none';
+    // Stop any timers
+    if(timerInt){ clearInterval(timerInt); timerInt = null; }
+  }
+});
+</script>
+</body>
+</html>
